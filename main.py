@@ -5,15 +5,16 @@ import json
 from dotenv import load_dotenv
 from fastmcp import Client
 from pydantic import Field
-from pydantic_ai import Agent
+from pydantic_ai import Agent, RunContext
 from pydantic_ai.mcp import load_mcp_servers
+from pydantic_ai.models.openai import OpenAIChatModelSettings
 
 load_dotenv()
 tool_server = load_mcp_servers(
     config_path="mcp.json"
 )
 
-with open("mcp_remote.json") as f:
+with open("mcp.json") as f:
     config = json.load(f)
 
 client = Client(config)
@@ -25,36 +26,51 @@ class TestOutput:
     description: str = Field(description="Describe the outcome of the executed test")
 
 
+@dataclasses.dataclass
+class AgentDependencies:
+    us_file: str
+
+
 agent = Agent(
-    'openai:gpt-5-mini',
+    'openai:gpt-5',
     toolsets=tool_server,
-    output_type=TestOutput
+    output_type=TestOutput,
+    deps_type=AgentDependencies,
+    model_settings=OpenAIChatModelSettings(openai_reasoning_effort="minimal")
 )
 
 
 @agent.instructions()
-def load_us():
-    with open("us.txt", mode="r", encoding="utf-8") as f:
-        return f.read()
+def load_us(ctx: RunContext[AgentDependencies]):
+    with open(ctx.deps.us_file, mode="r", encoding="utf-8") as f:
+        return f"""
+        User story:
+        
+        {f.read()}
+        """
 
 
 @agent.system_prompt()
 def system_prompt():
-    return "Your job is to use playwright tools to run the scenario described by the user inside the browser in non-headless mode. Url is https://google.com"
+    return """
+    Your job is to use playwright tools to run the scenario described by the user inside the 
+    browser in non-headless mode.
+    
+    The app's URL is http://localhost:3000
+    
+    Execute only one simple test and validate only what is provided by the user's story
+    """
 
 
 async def main():
-    # result = await agent.run()
-    # print(f"Result is:\n", result.response.text)
+    deps = AgentDependencies("user_story1.txt")
 
-    async with client:
-        await client.ping()
-        tools = await client.list_tools()
+    result = await agent.run(deps=deps)
+    print(f"Result is:\n", result)
 
-        print("Tools: ", tools)
-
-        # await client.call_tool("browser_install", {})
-        await client.call_tool("browser_navigate", {"url":"https://google.com"})
+    deps = AgentDependencies("user_story2.txt")
+    result = await agent.run(deps=deps)
+    print(f"Result is:\n", result)
 
 
 if __name__ == "__main__":

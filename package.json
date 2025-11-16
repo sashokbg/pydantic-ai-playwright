@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "mcp": "npx @playwright/mcp@latest --port 8931 --config=playwright.config.json --browser=chromium"
+    "mcp": "npx @playwright/mcp@latest --port 8931 --config=playwright.config.json --browser=chromium",
+    "test": "playwright test"
   },
   "repository": {
     "type": "git",

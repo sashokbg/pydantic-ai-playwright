@@ -1,0 +1,11 @@
+version: 3
+tasks:
+  start_mcp:
+    cmd: |
+      npx @playwright/mcp@latest \
+      --browser=chromium \
+      --output-dir=test-results \
+      --port 8931 \
+      --caps=tracing \
+      --save-trace  \
+      --config=playwright.config.json

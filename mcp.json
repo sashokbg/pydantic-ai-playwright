@@ -1,11 +1,7 @@
 {
   "mcpServers": {
     "playwright": {
-      "command": "npx",
-      "args": [
-        "@playwright/mcp@latest",
-        "--browser=chromium"
-      ]
+      "url": "http://localhost:8931/mcp"
     }
   }
 }

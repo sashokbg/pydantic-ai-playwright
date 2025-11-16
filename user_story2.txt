@@ -1,0 +1,7 @@
+As a player
+I can sart the game with a friend
+So that we can play together one vs one
+
+When I add two players to the game
+I can the start the game
+The board is shown with 4 cards placed on it
