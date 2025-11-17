@@ -1,6 +1,8 @@
 import asyncio
 import dataclasses
 import json
+import os
+from pathlib import Path
 
 from dotenv import load_dotenv
 from fastmcp import Client
@@ -8,6 +10,8 @@ from pydantic import Field
 from pydantic_ai import Agent, RunContext
 from pydantic_ai.mcp import load_mcp_servers
 from pydantic_ai.models.openai import OpenAIChatModelSettings
+
+US_DIR = Path("user_stories").resolve()
 
 load_dotenv()
 tool_server = load_mcp_servers(
@@ -28,7 +32,7 @@ class TestOutput:
 
 @dataclasses.dataclass
 class AgentDependencies:
-    us_file: str
+    us_file: Path
 
 
 agent = Agent(
@@ -63,14 +67,11 @@ def system_prompt():
 
 
 async def main():
-    deps = AgentDependencies("user_story1.txt")
-
-    result = await agent.run(deps=deps)
-    print(f"Result is:\n", result)
-
-    deps = AgentDependencies("user_story2.txt")
-    result = await agent.run(deps=deps)
-    print(f"Result is:\n", result)
+    for us in os.listdir(US_DIR):
+        deps = AgentDependencies(US_DIR / us)
+        result = await agent.run(deps=deps)
+        print(f"Result is:\n", result)
+        os.rename("traces/traces", f"traces/{us}")
 
 
 if __name__ == "__main__":

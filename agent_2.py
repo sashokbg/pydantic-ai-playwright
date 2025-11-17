@@ -1,19 +1,26 @@
 import asyncio
 import dataclasses
+import os
 import subprocess
-import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
+from gitingest import ingest_async
 from pydantic_ai import Agent, RunContext
 from pydantic_ai.models.openai import OpenAIChatModelSettings
 
 load_dotenv()
 
+MAX_RETRIES = 3
+
+
+US_DIR = Path(__file__).parent / "user_stories"
 
 @dataclasses.dataclass
 class CoderDeps:
-    traces_file: str
+    trace_file: Path
+    number_retries = 0
+    us_name: str
 
 
 coder = Agent(
@@ -26,30 +33,40 @@ coder = Agent(
 @coder.system_prompt()
 def system_prompt():
     return """
-    You are a coding agent. Your job is to write a Playwright test in Javascript using the provided traces.
+    You are a coding agent. Your job is to write a Playwright test for the provided User Story.
+    You need to base yourself on the provided playwright traces.
+    You need to first save the test file using the provided tool.
     """
 
 
 @coder.instructions()
-def load_traces(ctx: RunContext[CoderDeps]):
-    try:
-        with open(ctx.deps.traces_file, mode="r", encoding="utf-8") as f:
+async def load_traces(ctx: RunContext[CoderDeps]):
+    summary, tree, app_content = await ingest_async("/home/alexander/projects/0_kata/kata-six-qui-prend-solution/src")
+
+    with open(ctx.deps.trace_file, mode="r", encoding="utf-8") as f:
+        with open(US_DIR / ctx.deps.us_name, mode="r", encoding="utf-8") as us_file:
+            us_content = us_file.read()
             content = f.read()
             return f"""
+            Generate a complete Playwright Javascript test based on this US and Playwright traces.
+            
+            User Story:
+            
+            {us_content}
+            
             Traces file content:
             
             {content}
             
-            Generate a complete Playwright Javascript test based on these traces.
+            Application sources:
+            {app_content}
             """
-    except FileNotFoundError:
-        return f"Error: Traces file '{ctx.deps.traces_file}' not found."
 
 
 @coder.tool
-async def run_test(ctx: RunContext[CoderDeps], code: str) -> str:
+async def save_test(ctx: RunContext[CoderDeps], code: str):
     """
-    Call this function to run the test you have written and get feedback if it works.
+    Call this function to save and persist the test you have written as a file.
 
     Args:
         code: The complete Javascript source code for the test
@@ -62,57 +79,66 @@ async def run_test(ctx: RunContext[CoderDeps], code: str) -> str:
     tests_dir.mkdir(exist_ok=True)
 
     # Generate a test filename
-    trace_name = Path(ctx.deps.traces_file).stem
-    test_file = tests_dir / f"test_{trace_name}.spec.js"
+    test_file = tests_dir / f"{ctx.deps.us_name}.spec.js"
 
     # Write the test code to file
     try:
         with open(test_file, mode="w", encoding="utf-8") as f:
             f.write(code)
+            ctx.deps.test_file = test_file
     except Exception as e:
         return f"Error writing test file: {str(e)}"
 
-    # # Run the test using pytest
-    # try:
-    #     result = subprocess.run(
-    #         [sys.executable, "-m", "pytest", str(test_file), "-v", "--tb=short"],
-    #         capture_output=True,
-    #         text=True,
-    #         timeout=60
-    #     )
-    #
-    #     output = f"=== Test Execution Results ===\n"
-    #     output += f"Exit Code: {result.returncode}\n\n"
-    #     output += f"STDOUT:\n{result.stdout}\n\n"
-    #
-    #     if result.stderr:
-    #         output += f"STDERR:\n{result.stderr}\n\n"
-    #
-    #     if result.returncode == 0:
-    #         output += "✅ Test passed successfully!"
-    #     else:
-    #         output += "❌ Test failed. Please review the errors above and fix the code."
 
-        return "OK"
+@coder.tool
+async def run_test(ctx: RunContext[CoderDeps]) -> str:
+    """
+    Execute the test and get its result as well as stdout / stderr
+    :return: The test result
+    """
+    if ctx.deps.number_retries >= MAX_RETRIES:
+        raise RuntimeError("Too many retries. Test failed !")
 
-    except subprocess.TimeoutExpired:
-        return "Error: Test execution timed out after 60 seconds."
-    except Exception as e:
-        return f"Error running test: {str(e)}\n\nMake sure pytest and playwright are installed:\n  pip install pytest playwright\n  playwright install"
+    result = subprocess.run(
+        ["npx", "playwright", "test", f"{ctx.deps.us_name}.spec.js", "--config=playwright.config.js"],
+        capture_output=True,
+        text=True,
+        timeout=60
+    )
+
+    output = f"=== Test Execution Results ===\n"
+    output += f"Exit Code: {result.returncode}\n\n"
+    output += f"STDOUT:\n{result.stdout}\n\n"
+
+    if result.stderr:
+        output += f"STDERR:\n{result.stderr}\n\n"
+
+    if result.returncode == 0:
+        output += "✅ Test passed successfully!"
+    else:
+        output += "❌ Test failed. Please review the errors above and fix the code."
+        ctx.deps.number_retries += 1
+
+    return output
 
 
 async def main():
-    deps = CoderDeps("test-results/traces/trace-1763300605086.trace")
+    traces_parent_dir = Path("traces").resolve()
 
-    result = await coder.run(
-        "Generate and run a Playwright test based on the provided traces.",
-        deps=deps
-    )
+    for traces_dir in os.listdir(traces_parent_dir):
+        for file in os.listdir(traces_parent_dir / traces_dir):
+            if file.endswith(".stacks"):
+                deps = CoderDeps(trace_file=Path(traces_parent_dir / traces_dir / file), us_name=traces_dir)
 
-    print("\n" + "=" * 60)
-    print("FINAL RESULT")
-    print("=" * 60)
-    print(result.data)
+                result = await coder.run(
+                    deps=deps
+                )
+
+                print("\n" + "=" * 60)
+                print("FINAL RESULT")
+                print("=" * 60)
+                print(result.output)
+                # await run_test(RunContext(deps=deps, model=coder.model, usage=RunUsage()))
 
 
 if __name__ == "__main__":

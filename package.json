@@ -4,7 +4,8 @@
   "main": "index.js",
   "scripts": {
     "mcp": "npx @playwright/mcp@latest --port 8931 --config=playwright.config.json --browser=chromium",
-    "test": "playwright test"
+    "test": "playwright test --reporter=html",
+    "report": "npx playwright show-report"
   },
   "repository": {
     "type": "git",
