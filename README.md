@@ -1,0 +1,8 @@
+- task start_mcp
+- clone https://github.com/sashokbg/kata-take-six/tree/solution/src
+- start take six with "npm install; npm run start"
+- start agent1
+- start agent2
+- test the tests
+- npm run test
+- npm run report
