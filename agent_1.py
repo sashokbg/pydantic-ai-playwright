@@ -48,22 +48,22 @@ agent = Agent(
 def load_us(ctx: RunContext[AgentDependencies]):
     with open(ctx.deps.us_file, mode="r", encoding="utf-8") as f:
         return f"""
-        User story:
+User story:
         
-        {f.read()}
-        """
+{f.read()}
+"""
 
 
 @agent.system_prompt()
 def system_prompt():
     return """
-    Your job is to use playwright tools to run the scenario described by the user inside the 
-    browser in non-headless mode.
-    
-    The app's URL is http://localhost:3000
-    
-    Execute only one simple test and validate only what is provided by the user's story
-    """
+Your job is to use playwright tools to run the scenario described by the user inside the 
+browser in non-headless mode.
+
+The app's URL is http://localhost:3000
+
+Execute only one simple test and validate only what is provided by the user's story.
+"""
 
 
 async def main():

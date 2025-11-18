@@ -1,0 +1,21 @@
+As a player
+I can play a card, following the game rules and pass my turn
+So that the game can progress and see who wins
+
+Requirements:
+The game has already been started with at least two players.
+
+The board lists 4 cards initially
+I have 10 cards in my hand
+I must play a card that is bigger than any of the presented cards
+
+Example if the board has 5, 8, Q, 10
+
+I can play 6 and above since it is bigger than 5
+I can play 9 and above since it is bigger than 8
+I can play K and above since it is bigger than Q
+I can play J and above since it is bigger than 10
+
+To play the card I must double click on it.
+After I click "done" to specify my turn is over. The cards will now be hidden.
+The next player will then click on "next" and their respective hand will be shown.

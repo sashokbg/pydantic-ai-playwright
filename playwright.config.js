@@ -6,9 +6,10 @@ import {PlaywrightTestConfig} from '@playwright/test';
  */
 const config = {
   use: {
-    headless: true,
+    headless: false,
     screenshot: 'on',
     video: 'on',
   },
+  testDir: "tests"
 };
 export default config;

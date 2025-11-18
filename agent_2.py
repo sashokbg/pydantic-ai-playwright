@@ -33,34 +33,38 @@ coder = Agent(
 @coder.system_prompt()
 def system_prompt():
     return """
-    You are a coding agent. Your job is to write a Playwright test for the provided User Story.
-    You need to base yourself on the provided playwright traces.
-    You need to first save the test file using the provided tool.
-    """
+You are a coding agent. Your job is to write a Playwright test for the provided User Story.
+You need to base yourself on the provided playwright traces.
+You need to first save the test file using the provided tool.
+"""
 
 
 @coder.instructions()
 async def load_traces(ctx: RunContext[CoderDeps]):
-    summary, tree, app_content = await ingest_async("/home/alexander/projects/0_kata/kata-six-qui-prend-solution/src")
+    summary, tree, app_content = await ingest_async("https://github.com/sashokbg/kata-take-six/tree/solution/src")
 
     with open(ctx.deps.trace_file, mode="r", encoding="utf-8") as f:
         with open(US_DIR / ctx.deps.us_name, mode="r", encoding="utf-8") as us_file:
             us_content = us_file.read()
             content = f.read()
             return f"""
-            Generate a complete Playwright Javascript test based on this US and Playwright traces.
-            
-            User Story:
-            
-            {us_content}
-            
-            Traces file content:
-            
-            {content}
-            
-            Application sources:
-            {app_content}
-            """
+Generate a complete Playwright Javascript test based on this US and Playwright traces.
+
+User Story:
+===============================================
+
+{us_content}
+
+Traces file content:
+===============================================
+
+{content}
+
+Application sources:
+===============================================
+
+{app_content}
+"""
 
 
 @coder.tool
@@ -96,6 +100,8 @@ async def run_test(ctx: RunContext[CoderDeps]) -> str:
     Execute the test and get its result as well as stdout / stderr
     :return: The test result
     """
+    print(f"Running test. Try {ctx.deps.number_retries} of {MAX_RETRIES}")
+
     if ctx.deps.number_retries >= MAX_RETRIES:
         raise RuntimeError("Too many retries. Test failed !")
 
